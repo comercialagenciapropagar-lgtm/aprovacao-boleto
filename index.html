@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprovação no Boleto</title>
+<meta name="claude:search" content="Calculadora de aprovação de crédito no boleto para a equipe de vendas. O vendedor marca os documentos, os sinais de golpe e os dados da consulta de CPF, e a página soma os pontos, mostra a faixa (verde, amarelo, laranja ou vermelho) e calcula entrada e parcelas. Tem botão para copiar o resumo e mandar no WhatsApp. Parece uma ficha de análise de crédito com semáforo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ferramenta de balcão, direta, sem enfeite
+   IDEA: ficha de análise de crédito com semáforo
+   PICTURE: cartão do resultado grande, cor da faixa, ao lado do formulário
+   COLOUR and TYPE: céu #4fb3e8 de campo, tinta #10223a, laranja de destaque; Outfit + Inter
+   LAYOUT: formulário em coluna à esquerda, resultado fixo à direita; empilha no celular */
+:root{color-scheme:light dark;--bg:light-dark(#f4f8fb,#0b1726);--card:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8f0f8);--soft:light-dark(#566a80,#9fb2c6);--line:light-dark(#d9e3ec,#22385a);--sky:#4fb3e8;--acc:#ff7a1a;--ok:light-dark(#178a4c,#3fcf7f);--warn:light-dark(#b98500,#f2c230);--org:light-dark(#d4650f,#ff9a4a);--bad:light-dark(#c8312b,#ff6b63)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sky);color:#0b1d33;padding:22px max(5vw,16px)}
+.top h1{font-size:clamp(26px,4vw,36px)}
+.top p{margin:4px 0 0;font-size:15px}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.res{order:-1}}
+section.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+section.box h2{font-size:20px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--soft)}
+input[type=text],input[type=number],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,.chk:focus-within{outline:3px solid var(--sky);outline-offset:2px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:44px;font-size:15px}
+.chk input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--sky)}
+.chk.on{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 10%,transparent)}
+.golpe .chk.on{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.golpe .chk input{accent-color:var(--bad)}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg label{flex:1 1 auto}
+.seg input{position:absolute;opacity:0}
+.seg span{display:block;text-align:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;min-height:44px;font-size:15px}
+.seg input:checked+span{border-color:var(--sky);background:color-mix(in srgb,var(--sky) 16%,transparent);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid var(--sky);outline-offset:2px}
+.hint{font-size:13px;color:var(--soft);margin:8px 0 0}
+</style>
+<header class="top">
+  <h1>Aprovação no Boleto</h1>
+  <p>Preenche de cima pra baixo. O resultado aparece na hora.</p>
+</header>
+
+<main class="wrap">
+<form id="f" autocomplete="off">
+
+<section class="box">
+  <h2>Cliente e produto</h2>
+  <div class="grid">
+    <label class="f">Vendedor<input type="text" id="vend"></label>
+    <label class="f">Nome do cliente<input type="text" id="cli"></label>
+    <label class="f">Produto
+      <select id="prod"><option value="aparelho">Aparelho</option><option value="moto">Moto</option><option value="carro">Carro</option></select>
+    </label>
+    <label class="f">Valor do bem (R$)<input type="number" id="valor" min="0" step="0.01" inputmode="decimal"></label>
+    <label class="f">Juros ao mês (%)<input type="number" id="juros" min="0" step="0.01" value="0" inputmode="decimal"></label>
+  </div>
+</section>
+
+<section class="box">
+  <h2>1. Documentos recebidos</h2>
+  <div class="list" id="docs"></div>
+  <p class="hint">Faltou um, a análise para até o cliente mandar.</p>
+</section>
+
+<section class="box golpe">
+  <h2>2. Sinais de golpe</h2>
+  <div class="list" id="golpe"></div>
+  <p class="hint">Marca só o que aconteceu. 2 ou mais = reprovado na hora.</p>
+</section>
+
+<section class="box">
+  <h2>3. Consulta do CPF</h2>
+  <div class="grid">
+    <label class="f">Score do birô (0 a 1000)<input type="number" id="score" min="0" max="1000" inputmode="numeric"></label>
+    <label class="f">Consultas no CPF nos últimos 30 dias<input type="number" id="consultas" min="0" value="0" inputmode="numeric"></label>
+  </div>
+  <p class="hint" style="margin-top:14px">Nome sujo (negativação)</p>
+  <div class="seg" role="radiogroup">
+    <label><input type="radio" name="neg" value="0" checked><span>Limpo</span></label>
+    <label><input type="radio" name="neg" value="1"><span>Até R$ 1.000</span></label>
+    <label><input type="radio" name="neg" value="2"><span>Acima de R$ 1.000</span></label>
+  </div>
+</section>
+
+<section class="box">
+  <h2>4. Renda e estabilidade</h2>
+  <div class="grid">
+    <label class="f">Renda comprovada por mês (R$)<input type="number" id="renda" min="0" step="0.01" inputmode="decimal"></label>
+  </div>
+  <div class="list" id="estab" style="margin-top:12px"></div>
+</section>
+</form>
+<style>
+.res{position:sticky;top:16px}
+.card{border-radius:16px;padding:22px;color:#fff;background:var(--soft);transition:background .25s}
+.card.verde{background:var(--ok)}.card.amarelo{background:var(--warn);color:#1d1500}.card.laranja{background:var(--org)}.card.vermelho{background:var(--bad)}.card.pend{background:light-dark(#5b6f86,#2c4466)}
+.card small{font-size:14px;opacity:.9}
+.card h2{font-size:clamp(30px,4vw,42px);margin:4px 0 6px}
+.card .pts{font:600 18px Outfit,sans-serif}
+.cond{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.cond div{background:rgba(255,255,255,.16);border-radius:10px;padding:10px 12px}
+.card.amarelo .cond div{background:rgba(0,0,0,.08)}
+.cond b{display:block;font:600 22px Outfit,sans-serif;white-space:nowrap}
+.cond span{font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:14px}
+.panel h3{font-size:16px;margin-bottom:8px}
+.alerts{margin:0;padding-left:18px;font-size:15px}
+.alerts li{margin:4px 0}
+.alerts li.x{color:var(--bad);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:6px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;flex:1 1 auto}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+#msg{font-size:14px;color:var(--soft);min-height:20px;margin:8px 0 0}
+</style>
+<aside class="res" aria-live="polite">
+  <div class="card pend" id="card">
+    <small id="status-sub">Resultado</small>
+    <h2 id="status">Preenche a ficha</h2>
+    <div class="pts" id="pts">0 de 100 pontos</div>
+    <div class="cond" id="cond" hidden>
+      <div><span>Entrada</span><b id="c-ent">–</b></div>
+      <div><span>Parcelas</span><b id="c-parc">–</b></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>O que olhar</h3>
+    <ul class="alerts" id="alerts"><li>Comece pelos documentos.</li></ul>
+  </div>
+  <div class="panel">
+    <h3>Pontos</h3>
+    <table><tbody id="tab"></tbody></table>
+  </div>
+  <div class="btns">
+    <button type="button" class="main" id="copy">Copiar resumo pro WhatsApp</button>
+    <button type="button" id="reset">Nova análise</button>
+  </div>
+  <p id="msg"></p>
+</aside>
+</main>
+
+<script>
+{
+const DOCS=[['rg','RG ou CNH, frente e verso'],['selfie','Selfie segurando o documento'],['resid','Comprovante de residência (90 dias)'],['rendadoc','Comprovante de renda'],['refs','2 referências com telefone'],['autoriza','Autorização da consulta no WhatsApp']];
+const DOCS_VEIC=[['cnh','CNH válida da categoria'],['garagem','Endereço onde o veículo dorme']];
+const GOLPE=['Documento estranho (borrado, editado, print)','Selfie não bate com o documento','Endereço não bate com o CEP','Pressa demais, pula etapas','Quer receber em outro endereço','Referências não atendem ou não conhecem','Quer 2 ou mais itens de primeira','WhatsApp novo ou com outro nome'];
+const ESTAB=[['end','Mesmo endereço há 1 ano ou mais',10],['trab','Mesmo trabalho ou app há 6 meses ou mais',10],['ref','As 2 referências atenderam e confirmaram',10]];
+const COND={aparelho:{verde:[.20,12],amarelo:[.35,10],laranja:[.50,6]},moto:{verde:[.20,24],amarelo:[.30,18],laranja:[.50,12]},carro:{verde:[.30,36],amarelo:[.40,24],laranja:null}};
+const NOME={verde:'Verde',amarelo:'Amarelo',laranja:'Laranja',vermelho:'Vermelho'};
+const RANK={vermelho:0,laranja:1,amarelo:2,verde:3};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const chk=(id,txt,group)=>`<label class="chk"><input type="checkbox" data-g="${group}" id="${id}"><span>${esc(txt)}</span></label>`;
+
+function drawDocs(){
+  const prod=$('prod').value, keep={};
+  document.querySelectorAll('[data-g=doc]').forEach(c=>keep[c.id]=c.checked);
+  const list=prod==='aparelho'?DOCS:DOCS.concat(DOCS_VEIC);
+  $('docs').innerHTML=list.map(([id,t])=>chk('d-'+id,t,'doc')).join('');
+  list.forEach(([id])=>{const c=$('d-'+id);if(keep['d-'+id])c.checked=true});
+}
+$('golpe').innerHTML=GOLPE.map((t,i)=>chk('g-'+i,t,'golpe')).join('');
+$('estab').innerHTML=ESTAB.map(([id,t])=>chk('e-'+id,t,'estab')).join('');
+drawDocs();
+
+const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};
+const pmt=(p,i,n)=>i>0?p*i/(1-Math.pow(1+i,-n)):p/n;
+const faixaDe=t=>t>=70?'verde':t>=50?'amarelo':t>=30?'laranja':'vermelho';
+const descer=f=>['vermelho','vermelho','laranja','amarelo'][RANK[f]];
+
+function calc(){
+  document.querySelectorAll('.chk').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
+  const prod=$('prod').value, valor=num('valor'), renda=num('renda'), score=num('score'), cons=num('consultas')||0, juros=(num('juros')||0)/100;
+  const neg=+document.querySelector('input[name=neg]:checked').value;
+  const docsAll=[...document.querySelectorAll('[data-g=doc]')], faltam=docsAll.filter(c=>!c.checked).map(c=>c.nextElementSibling.textContent);
+  const golpes=[...document.querySelectorAll('[data-g=golpe]:checked')].map(c=>c.nextElementSibling.textContent);
+  const alerts=[], rows=[];
+  const sPts=score==null?0:score>=700?30:score>=500?20:score>=300?10:0;
+  const nPts=[20,5,0][neg];
+  const ePts=ESTAB.reduce((s,[id,,p])=>s+($('e-'+id).checked?p:0),0);
+  rows.push(['Score do birô',sPts,30],['Nome sujo',nPts,20]);
+  ESTAB.forEach(([id,t,p])=>rows.push([t.split(' há')[0].replace('As 2 referências atenderam e confirmaram','Referências confirmadas'),$('e-'+id).checked?p:0,p]));
+  const base=sPts+nPts+ePts;
+  let res={tipo:'pend',titulo:'Preenche a ficha',sub:'Resultado',total:base,cond:null};
+  let rendaPts=0;
+
+  if(golpes.length>=2){
+    res={tipo:'vermelho',titulo:'Reprovado',sub:'Sinal de golpe',total:base};
+    alerts.push({x:1,t:`${golpes.length} sinais de golpe: reprova sem explicar o motivo.`});
+  }else{
+    if(golpes.length===1)alerts.push({x:1,t:`1 sinal de golpe (${golpes[0]}). Chama o dono antes de liberar.`});
+    if(faltam.length)alerts.push({t:`Falta documento: ${faltam.join(', ')}.`});
+    const falta=[];
+    if(valor==null||valor<=0)falta.push('valor do bem');
+    if(score==null)falta.push('score do birô');
+    if(renda==null||renda<=0)falta.push('renda');
+    if(falta.length)alerts.push({t:`Preenche: ${falta.join(', ')}.`});
+    if(cons>5)alerts.push({x:1,t:`${cons} consultas no CPF em 30 dias: o cliente desce uma faixa.`});
+    if(!faltam.length&&!falta.length){
+      let ok=null, motivo='Pontuação baixa', melhor=null;
+      for(const cand of ['verde','amarelo','laranja']){
+        const c=COND[prod][cand]; if(!c)continue;
+        const ent=valor*c[0], parc=pmt(valor-ent,juros,c[1]), ratio=parc/renda;
+        if(ratio>.30){if(!melhor)motivo='Parcela passa de 30% da renda';continue}
+        const rp=ratio<=.20?20:10, total=base+rp;
+        let f=faixaDe(total); if(cons>5)f=descer(f);
+        if(!melhor)melhor={total,rp};
+        if(RANK[f]>=RANK[cand]){ok={cand,ent,parc,n:c[1],ratio,total,rp};break}
+      }
+      if(ok){
+        rendaPts=ok.rp;
+        res={tipo:ok.cand,titulo:ok.cand==='verde'?'Liberado':'Liberado com entrada maior',sub:'Faixa '+NOME[ok.cand],total:ok.total,cond:ok};
+        if(golpes.length===1){res.titulo='Alerta: falar com o dono';res.sub='Faixa '+NOME[ok.cand]+' com 1 sinal de golpe'}
+        alerts.push({t:`Parcela = ${Math.round(ok.ratio*100)}% da renda.`});
+        if(prod!=='aparelho')alerts.push({t:'Sai com rastreador com bloqueio instalado e testado.'});
+        else alerts.push({t:'Sai com a trava instalada e testada na frente do cliente.'});
+      }else{
+        if(melhor)rendaPts=melhor.rp;
+        res={tipo:'vermelho',titulo:'Reprovado',sub:motivo+(prod==='carro'?' (carro não aceita laranja)':''),total:melhor?melhor.total:base};
+      }
+    }else{
+      res={tipo:'pend',titulo:'Faltam dados',sub:'Ainda não dá pra decidir',total:base};
+    }
+  }
+  rows.splice(2,0,['Parcela x renda',rendaPts,20]);
+  $('card').className='card '+res.tipo;
+  $('status').textContent=res.titulo;
+  $('status-sub').textContent=res.sub;
+  $('pts').textContent=`${res.total} de 100 pontos`;
+  $('cond').hidden=!res.cond;
+  if(res.cond){
+    $('c-ent').textContent=brl(res.cond.ent);
+    $('c-parc').textContent=`${res.cond.n}x ${brl(res.cond.parc)}`;
+  }
+  $('alerts').innerHTML=(alerts.length?alerts:[{t:'Tudo certo. Manda o contrato e recebe a entrada no Pix.'}]).map(a=>`<li${a.x?' class="x"':''}>${esc(a.t)}</li>`).join('');
+  $('tab').innerHTML=rows.map(([t,p,m])=>`<tr><td>${esc(t)}</td><td>${p} / ${m}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td><b>${res.total}</b></td></tr>`;
+  window.__res={res,alerts,prod,valor,renda,score,cons,neg,golpes};
+}
+
+$('f').addEventListener('input',calc);
+$('f').addEventListener('change',e=>{if(e.target.id==='prod')drawDocs();calc()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+
+$('copy').addEventListener('click',async()=>{
+  const r=window.__res, p=r.res;
+  const linhas=[`*Análise boleto* – ${$('cli').value||'cliente sem nome'}`,`Vendedor: ${$('vend').value||'-'}`,`Produto: ${$('prod').selectedOptions[0].text} ${r.valor?brl(r.valor):''}`,`Resultado: *${p.titulo}* (${p.sub})`,`Pontos: ${p.total}/100`];
+  if(p.cond)linhas.push(`Condição: entrada ${brl(p.cond.ent)} + ${p.cond.n}x ${brl(p.cond.parc)}`);
+  r.alerts.forEach(a=>linhas.push('• '+a.t));
+  const txt=linhas.join('\n');
+  try{await navigator.clipboard.writeText(txt);$('msg').textContent='Copiado. Cola no WhatsApp.'}
+  catch(e){$('msg').textContent='Não deu pra copiar automático. Seleciona o texto abaixo:';$('msg').insertAdjacentHTML('beforeend',`<textarea style="width:100%;min-height:140px;margin-top:6px">${esc(txt)}</textarea>`)}
+});
+$('reset').addEventListener('click',()=>{$('f').reset();drawDocs();$('msg').textContent='';calc();window.scrollTo({top:0,behavior:'smooth'})});
+calc();
+}
+</script>
+</body>
+</html>
