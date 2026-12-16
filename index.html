@@ -228,14 +228,12 @@ legend{padding:0;font-size:14.5px;font-weight:600;margin-bottom:7px}
         <label class="campo"><span>Modelo</span><input id="modelo" name="modelo" placeholder="iPhone 13 128 GB"></label>
         <label class="campo meio"><span>Valor do bem (R$)</span><input id="valor" name="valor" data-din inputmode="decimal"></label>
         <label class="campo meio"><span>Juros ao mês (%)</span><input id="juros" name="juros" inputmode="decimal" value="0"></label>
-        <label class="campo c6"><span>Quanto ele tem de entrada (R$)</span><input id="tem" name="tem" data-din inputmode="decimal"></label>
       </div>
-      <div class="marcas"><label class="marca limpo"><input type="checkbox" id="trava" name="trava"><span>Avisei que trava se atrasar, e ele aceitou</span></label></div>
     </section>
 
     <section class="parte" id="p-docs">
       <h2>3. Documentos recebidos</h2>
-      <p>Faltou um, a análise para até o cliente mandar.</p>
+      <p>Faltou um? Para aqui. Nem conversa com o cliente até ele mandar.</p>
       <div class="marcas" id="docs"></div>
     </section>
 
@@ -270,6 +268,15 @@ legend{padding:0;font-size:14.5px;font-weight:600;margin-bottom:7px}
         <label class="campo c3"><span>Telefone da referência 2</span><input id="t2" name="t2" inputmode="tel"></label>
       </div>
       <div class="marcas" id="estab"></div>
+    </section>
+
+    <section class="parte" id="p-conversa" hidden>
+      <h2>7. Conversa com o cliente</h2>
+      <p>Qualificou. Agora sim conversa com ele.</p>
+      <div class="campos">
+        <label class="campo c6"><span>Quanto ele tem de entrada (R$)</span><input id="tem" name="tem" data-din inputmode="decimal"></label>
+      </div>
+      <div class="marcas"><label class="marca limpo"><input type="checkbox" id="trava" name="trava"><span>Expliquei que trava se atrasar, e ele aceitou</span></label></div>
     </section>
   </form>
 
@@ -373,7 +380,7 @@ function decidir(){
   const golpes=GOLPE.filter((_,i)=>$('g-'+i).checked), limpo=$('g-limpo').checked;
   const sP=score==null?0:score>=700?30:score>=500?20:score>=300?10:0, nP=neg==null?0:[20,5,0][neg];
   const eP=ESTAB.map(([id,,p])=>$('e-'+id).checked?p:0), base=sP+nP+eP.reduce((a,b)=>a+b,0);
-  const tem=numero(val('tem')),velho=atual&&!lista.find(i=>i.id===atual)?.dados.v,min=COND[prod].verde[0];
+  const tem=numero(val('tem')),velho=atual&&!lista.find(i=>i.id===atual)?.dados.v;
   const al=[];let rP=0,o;
   if(golpes.length>=2){
     o={tipo:'vermelho',titulo:'Reprovado',sub:'Sinais de golpe',total:base};
@@ -382,15 +389,11 @@ function decidir(){
     if(golpes.length)al.push({x:1,t:`Sinal de golpe: ${golpes[0]}. Chama o dono antes de liberar.`});
     const falta=[];
     if(!(valor>0))falta.push('valor do bem');
-    if(!velho&&tem==null)falta.push('quanto ele tem de entrada');
-    if(!velho&&!$('trava').checked)falta.push('aviso da trava');
     if(!golpes.length&&!limpo)falta.push('conferência dos sinais de golpe');
     if(score==null)falta.push('score');
     if(cons==null)falta.push('consultas no CPF');
     if(neg==null)falta.push('nome sujo');
     if(!(renda>0))falta.push('renda');
-    const curta=tem!=null&&valor>0&&tem<valor*min-.005;
-    if(curta)al.push({x:1,t:`Entrada abaixo do mínimo de ${pct(min)} (${brl(valor*min)}). Oferece um modelo mais barato ou fala com o dono.`});
     if(faltam.length)al.push({t:`Documentos: ${faltam.join(', ')}.`});
     if(falta.length)al.push({t:`Preencher: ${falta.join(', ')}.`});
     if(cons>5)al.push({x:1,t:`${cons} consultas no CPF em 30 dias. O cliente desce uma faixa.`});
@@ -408,9 +411,13 @@ function decidir(){
       if(ok){
         rP=ok.rp;
         o={tipo:ok.faixa,titulo:ok.faixa==='verde'?'Liberado':'Liberado com entrada maior',sub:'Faixa '+NOME[ok.faixa].toLowerCase(),total:ok.total,cond:ok};
-        if(tem!=null&&!curta&&tem<ok.ent-.005)al.push({x:1,t:`A faixa pede ${brl(ok.ent)} de entrada e ele tem ${brl(tem)}. Oferece um modelo mais barato ou fala com o dono.`});
+        if(tem!=null&&tem<ok.ent-.005)al.push({x:1,t:`A faixa pede ${brl(ok.ent)} de entrada e ele tem ${brl(tem)}. Oferece um modelo mais barato ou fala com o dono.`});
         if(golpes.length){o.tipo='alerta';o.titulo='Falar com o dono';o.sub='Tem 1 sinal de golpe'}
         else if(tem!=null&&tem<ok.ent-.005)o.titulo='Liberado, mas falta entrada';
+        else if(!velho&&(tem==null||!$('trava').checked)){
+          if(!$('trava').checked)al.push({t:prod==='aparelho'?'Explica a trava pro cliente.':'Explica o rastreador com bloqueio pro cliente.'});
+          if(tem==null)al.push({t:`Pergunta quanto ele tem de entrada. O mínimo é ${brl(ok.ent)}.`});
+        }
         else al.push({t:'Manda o contrato e recebe a entrada no Pix antes da entrega.'});
         al.push({t:prod==='aparelho'?'Sai com a trava instalada e testada na frente do cliente.':'Sai com rastreador com bloqueio instalado e testado.'});
       }else{
@@ -458,11 +465,13 @@ function pintar(){
   const nd=docsDe(r.prod).length, cl=['cli','cpf','tel'].filter(n=>!val(n).trim()).length;
   const cpfFalta=[r.score,r.cons,r.neg].filter(v=>v==null).length;
   const T=[['cliente','Cliente',cl?`Faltam ${cl} de 3`:(cpfOk(val('cpf'))?'Pronto':'CPF errado'),!cl&&cpfOk(val('cpf'))],
-    ['produto','Produto',!(r.valor>0)?'Falta o valor':!r.velho&&r.tem==null?'Falta a entrada':!r.velho&&!r.trava?'Falta avisar da trava':brl(r.valor),r.valor>0&&(r.velho||(r.tem!=null&&r.trava))],
+    ['produto','Produto',r.valor>0?brl(r.valor):'Falta o valor',r.valor>0],
     ['docs','Documentos',`${nd-r.faltam.length} de ${nd}`,!r.faltam.length],
     ['golpe','Sinais de golpe',r.golpes.length?`${r.golpes.length} ${r.golpes.length>1?'sinais':'sinal'}`:r.limpo?'Nenhum':'Falta conferir',r.limpo,r.golpes.length],
     ['cpf','Consulta do CPF',cpfFalta?`Faltam ${cpfFalta} de 3`:'Pronto',!cpfFalta],
     ['renda','Renda',r.renda>0?brl(r.renda):'Falta a renda',r.renda>0]];
+  const conv=r.cond&&r.tipo!=='alerta';$('p-conversa').hidden=!conv;
+  if(conv)T.push(['conversa','Conversa',!r.trava?'Falta explicar a trava':r.tem==null?'Falta a entrada':'Pronto',r.trava&&r.tem!=null]);
   $('trilha').innerHTML=T.map(([id,t,s,ok,ruim])=>`<li><a href="#p-${id}" class="${ruim?'perigo':ok?'ok':''}">${t}<small>${s}</small></a></li>`).join('');
 }
 
@@ -519,7 +528,7 @@ $('copiar').onclick=()=>{
 };
 $('msgcli').onclick=()=>{
   const r=R,n=val('cli').trim().split(/\s+/)[0],oi=n?n+', ':'';let t;
-  if(r.cond)t=`Boa notícia${n?', '+n:''}: tá aprovado! Fica ${brl(r.cond.ent)} de entrada e ${r.cond.n} parcelas de ${brl(r.cond.parc)} no boleto,${freq(r.cond)}. Essa condição vale por 48 horas. Te mando o contrato pra tu dar uma lida?`;
+  if(r.cond)t=`Boa notícia${n?', '+n:''}: tá aprovado! Fica ${brl(r.cond.ent)} de entrada e ${r.cond.n} parcelas de ${brl(r.cond.parc)} no boleto,${freq(r.cond)}. ${r.prod==='aparelho'?'O aparelho sai com uma trava: se a parcela atrasar, ele pode bloquear até tu pagar.':'Sai com um rastreador com bloqueio: se a parcela atrasar, pode bloquear até tu pagar.'} Essa condição vale por 48 horas. Te mando o contrato pra tu dar uma lida?`;
   else if(r.tipo==='vermelho')t=`${oi}dessa vez não consegui liberar o boleto pra ti. Se quiser, consigo te atender no Pix ou no cartão.`;
   else if(r.faltam.length)t=`${oi}pra eu ver tua aprovação no boleto, ainda falta me mandar:\n${r.faltam.map(d=>'• '+d).join('\n')}`;
   else t=`${oi}já recebi teus documentos e estou vendo tua aprovação. Te respondo por aqui.`;
@@ -538,7 +547,7 @@ function montarImpressao(){
   <div class="p-dec ${r.tipo}"><b>${r.titulo}</b>${r.sub}, ${r.total} de 100 pontos</div>
   ${r.cond?g(valoresDe(r)):''}
   <h2>Cliente</h2>${g([['Nome',val('cli')],['CPF',val('cpf')],['WhatsApp',val('tel')],['Endereço',val('ende')],['Trabalho',val('trab')],['Renda por mês',r.renda?brl(r.renda):''],['Referência 1',[val('r1'),val('t1')].filter(Boolean).join(', ')],['Referência 2',[val('r2'),val('t2')].filter(Boolean).join(', ')],['Vendedor',val('vend')]])}
-  <h2>Produto</h2>${g([['Tipo',PROD[r.prod]],['Modelo',val('modelo')],['Valor',r.valor?brl(r.valor):''],['Entrada que ele tem',r.tem==null?'':brl(r.tem)],['Avisado da trava',r.trava?'Sim, e aceitou':'']])}
+  <h2>Produto</h2>${g([['Tipo',PROD[r.prod]],['Modelo',val('modelo')],['Valor',r.valor?brl(r.valor):''],['Entrada que ele tem',r.tem==null?'':brl(r.tem)],['Trava explicada',r.trava?'Sim, e aceitou':'']])}
   <h2>Consulta do CPF</h2>${g([['Score',r.score==null?'':String(r.score)],['Consultas em 30 dias',r.cons==null?'':String(r.cons)],['Nome sujo',r.neg==null?'':['Limpo','Até R$ 1.000','Acima de R$ 1.000'][r.neg]]])}
   <h2>Conferência</h2><ul><li>Documentos: ${r.faltam.length?'falta '+esc(r.faltam.join(', ')):'todos recebidos'}.</li><li>Sinais de golpe: ${r.golpes.length?esc(r.golpes.join(', ')):r.limpo?'nenhum':'não conferido'}.</li></ul>
   <h2>Pontos</h2>${g(r.linhas.map(([t,p,m])=>[t,`${p} de ${m}`]))}
@@ -581,7 +590,7 @@ $('lista').onclick=e=>{
 $('busca').oninput=$('filtro').onchange=listar;
 $('csv').onclick=()=>{
   const c=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`}, d2=v=>v==null?'':v.toFixed(2).replace('.',',');
-  const L=[['Data','Cliente','CPF','WhatsApp','Endereço','Vendedor','Quem analisou','Produto','Modelo','Valor','Renda','Score','Decisão','Motivo ou faixa','Pontos','Entrada','Nº de parcelas','Valor da parcela','Vencimento','Entrada que ele tem','Avisado da trava']];
+  const L=[['Data','Cliente','CPF','WhatsApp','Endereço','Vendedor','Quem analisou','Produto','Modelo','Valor','Renda','Score','Decisão','Motivo ou faixa','Pontos','Entrada','Nº de parcelas','Valor da parcela','Vencimento','Entrada que ele tem','Trava explicada']];
   lista.forEach(i=>{const d=i.dados;L.push([dia(i.data),d.cli,d.cpf,d.tel,d.ende,d.vend,d.anal,PROD[d.prod],d.modelo,d.valor,d.renda,d.score,i.titulo,i.sub,i.total,d2(i.cond?.ent),i.cond?.n,d2(i.cond?.parc),i.cond?(i.cond.vz===2?'Quinzenal':'Mensal'):'',d.tem,d.trava?'Sim':''])});
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+L.map(l=>l.map(c).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download=`cadastros-boleto-${new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -590,7 +599,7 @@ $('csv').onclick=()=>{
   const c=k=>k?`${pct(k[0])} de entrada<small>até ${k[1]}x ${k[2]===2?'quinzenais':'mensais'}</small>`:'Não aprova', s=k=>`<span class="selo ${k}">${NOME[k]}</span>`;
   $('regras').innerHTML=`<section class="inteira"><h3>Entrada e parcelas</h3>${t(['Faixa','Pontos','Aparelho','Moto','Carro'],[['verde','70 a 100'],['amarelo','50 a 69'],['laranja','30 a 49']].map(([k,p])=>[s(k),p,c(COND.aparelho[k]),c(COND.moto[k]),c(COND.carro[k])]).concat([[s('vermelho'),'Menos de 30','Não aprova','Não aprova','Não aprova']]))}</section>
   <section><h3>Como soma os pontos</h3>${t(['Item','Pontos'],[['Score 700 ou mais',30],['Score de 500 a 699',20],['Score de 300 a 499',10],['Nome limpo',20],['Nome sujo até R$ 1.000',5],['Parcelas do mês até 20% da renda',20],['Parcelas do mês de 20% a 30% da renda',10],...ESTAB.map(e=>[e[1],e[2]])])}</section>
-  <section><h3>O que trava a aprovação</h3>${t(['Situação','O que acontece'],[['Falta documento','A análise para'],['Não avisou da trava','A análise para'],['Entrada menor que a da faixa','Oferece modelo mais barato ou fala com o dono'],['Vendedor e quem analisou são a mesma pessoa','Outra pessoa analisa'],['1 sinal de golpe','Fala com o dono'],['2 ou mais sinais de golpe','Reprova'],['Parcelas do mês acima de 30% da renda','Tenta entrada maior. Se não couber, reprova'],['Mais de 5 consultas no CPF em 30 dias','Desce uma faixa']])}</section>`;
+  <section><h3>O que trava a aprovação</h3>${t(['Situação','O que acontece'],[['Falta documento','A análise para'],['Não explicou a trava','Não manda o contrato'],['Entrada menor que a da faixa','Oferece modelo mais barato ou fala com o dono'],['Vendedor e quem analisou são a mesma pessoa','Outra pessoa analisa'],['1 sinal de golpe','Fala com o dono'],['2 ou mais sinais de golpe','Reprova'],['Parcelas do mês acima de 30% da renda','Tenta entrada maior. Se não couber, reprova'],['Mais de 5 consultas no CPF em 30 dias','Desce uma faixa']])}</section>`;
 }
 { const r=ler('boleto-rascunho',null);
   if(r?.d){atual=lista.some(i=>i.id===r.atual)?r.atual:null;preencher(r.d);const s=lista.find(i=>i.id===atual);sujo=!s||JSON.stringify(s.dados)!==JSON.stringify(r.d);if(atual)$('salvar').textContent='Salvar alterações'}
